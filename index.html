@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Smart Irrigation System Dashboard — Real-time sensor monitoring and control panel for ESP32-based smart agriculture">
+  <title>Smart Irrigation Dashboard</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌱</text></svg>">
+</head>
+<body> 
+
+  <!-- ═══ HEADER ═══ -->
+  <header class="header">
+    <div class="header-left">
+      <div class="logo">🌱</div>
+      <div>
+        <h1>Smart <span>Irrigation</span> System</h1>
+        <div class="header-subtitle">ESP32 Real-Time Dashboard</div>
+      </div>
+    </div>
+    <div style="display:flex; align-items:center; gap:12px;">
+      <button class="btn" onclick="loadDemo()" title="Load sample data">Demo</button>
+      <div id="connection-badge" class="status-badge offline">
+        <span class="status-dot"></span> Offline
+      </div>
+    </div>
+  </header>
+
+  <!-- ═══ MANUAL MODE BANNER ═══ -->
+  <div id="manual-banner" class="manual-banner">
+    ⚠️ Manual Override Active — auto mode resumes in 30 seconds
+  </div>
+
+  <!-- ═══ DASHBOARD GRID ═══ -->
+  <main class="dashboard">
+
+    <!-- ──── Card 1: Soil Moisture ──── -->
+    <div class="card" id="card-soil">
+      <div class="card-header">
+        <div class="card-icon soil">💧</div>
+        <div class="card-title">Soil Moisture</div>
+      </div>
+      <div class="metric-value">
+        <span id="soil-moisture">--</span><span class="metric-unit">%</span>
+      </div>
+      <div class="metric-label" id="soil-raw">Raw ADC: --</div>
+      <div class="gauge-track"><div class="gauge-fill" id="soil-gauge-fill" style="width:0%"></div></div>
+      <div style="display:flex; gap:8px; margin-top:12px;">
+        <span class="chip off" id="soil-condition">--</span>
+        <span class="chip off" id="soil-warning">--</span>
+      </div>
+    </div>
+
+    <!-- ──── Card 2: Water Pump ──── -->
+    <div class="card" id="card-pump">
+      <div class="card-header">
+        <div class="card-icon pump">🚿</div>
+        <div class="card-title">Water Pump</div>
+      </div>
+      <span class="chip off" id="pump-status">○ Pump Off</span>
+      <div class="btn-group">
+        <button class="btn btn-green" onclick="sendCommand('pump_on')">Pump ON</button>
+        <button class="btn btn-red" onclick="sendCommand('pump_off')">Pump OFF</button>
+        <button class="btn btn-blue" onclick="sendCommand('pump_auto')">Auto</button>
+      </div>
+    </div>
+
+    <!-- ──── Card 3: Bird Detection ──── -->
+    <div class="card" id="card-bird">
+      <div class="card-header">
+        <div class="card-icon bird">🐦</div>
+        <div class="card-title">Bird Detection</div>
+      </div>
+      <div class="distance-display">
+        <span class="metric-value" id="bird-distance">--</span>
+        <span class="metric-unit">cm</span>
+      </div>
+      <div class="metric-label">Ultrasonic distance</div>
+      <span class="chip off" id="bird-status">--</span>
+    </div>
+
+    <!-- ──── Card 4: Servo / Fertilizer ──── -->
+    <div class="card" id="card-servo">
+      <div class="card-header">
+        <div class="card-icon servo">⚙️</div>
+        <div class="card-title">Fertilizer Servo</div>
+      </div>
+      <div class="servo-gauge">
+        <div class="servo-gauge-bg"></div>
+        <div class="servo-needle" id="servo-needle"></div>
+        <div class="servo-center"></div>
+      </div>
+      <div class="servo-angle-text" id="servo-angle">90°</div>
+      <span class="chip info" id="servo-state">Idle</span>
+      <div class="btn-group">
+        <button class="btn btn-purple" onclick="sendCommand('servo_f1')">Fert 1</button>
+        <button class="btn" onclick="sendCommand('servo_idle')">Idle</button>
+        <button class="btn btn-purple" onclick="sendCommand('servo_f2')">Fert 2</button>
+        <button class="btn btn-blue" onclick="sendCommand('servo_auto')">Auto</button>
+      </div>
+    </div>
+
+    <!-- ──── Card 5: LEDs ──── -->
+    <div class="card" id="card-leds">
+      <div class="card-header">
+        <div class="card-icon led">💡</div>
+        <div class="card-title">LED Indicators</div>
+      </div>
+      <div class="led-row">
+        <div class="led-indicator">
+          <div class="led-dot" id="led-red"></div>
+          <span class="led-label">Acidic</span>
+        </div>
+        <div class="led-indicator">
+          <div class="led-dot" id="led-yellow"></div>
+          <span class="led-label">Neutral</span>
+        </div>
+        <div class="led-indicator">
+          <div class="led-dot" id="led-green"></div>
+          <span class="led-label">Alkaline</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ──── Card 6: Buzzers ──── -->
+    <div class="card" id="card-buzzers">
+      <div class="card-header">
+        <div class="card-icon bird">🔔</div>
+        <div class="card-title">Buzzer Alerts</div>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <span class="chip off" id="buzzer1-status">🔇 Soil Warning</span>
+        <span class="chip off" id="buzzer2-status">🔇 Bird Alert</span>
+      </div>
+    </div>
+
+    <!-- ──── Card 7: Weather (wide) ──── -->
+    <div class="card wide" id="card-weather">
+      <div class="card-header">
+        <div class="card-icon weather">🌤️</div>
+        <div class="card-title">Weather — <span id="wx-city">--</span></div>
+      </div>
+      <div class="weather-main">
+        <img id="wx-icon" class="weather-icon" src="https://openweathermap.org/img/wn/01d@2x.png" alt="weather icon">
+        <div>
+          <div class="weather-temp"><span id="wx-temp">--</span>°C</div>
+          <div class="weather-desc" id="wx-desc">--</div>
+          <span class="chip off" id="wx-rain" style="margin-top:6px">☀️ No Rain</span>
+        </div>
+      </div>
+      <div class="weather-grid">
+        <div class="weather-item">
+          <div class="weather-item-label">Feels Like</div>
+          <div class="weather-item-value" id="wx-feels">--</div>
+        </div>
+        <div class="weather-item">
+          <div class="weather-item-label">Humidity</div>
+          <div class="weather-item-value" id="wx-humidity">--</div>
+        </div>
+        <div class="weather-item">
+          <div class="weather-item-label">Wind Speed</div>
+          <div class="weather-item-value" id="wx-wind">--</div>
+        </div>
+        <div class="weather-item">
+          <div class="weather-item-label">Pressure</div>
+          <div class="weather-item-value" id="wx-pressure">--</div>
+        </div>
+        <div class="weather-item">
+          <div class="weather-item-label">Rain Servo (S3)</div>
+          <div class="weather-item-value" id="wx-rain-servo">0°</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ──── Card 8: System / Config ──── -->
+    <div class="card wide" id="card-config">
+      <div class="card-header">
+        <div class="card-icon pump">⚡</div>
+        <div class="card-title">System &amp; Configuration</div>
+      </div>
+      <div class="weather-grid">
+        <div class="weather-item">
+          <div class="weather-item-label">Uptime</div>
+          <div class="weather-item-value" id="sys-uptime">--</div>
+        </div>
+        <div class="weather-item">
+          <div class="weather-item-label">WiFi Signal</div>
+          <div class="weather-item-value" id="sys-rssi">--</div>
+        </div>
+        <div class="weather-item">
+          <div class="weather-item-label">ESP32 IP</div>
+          <div class="weather-item-value" id="sys-ip">--</div>
+        </div>
+        <div class="weather-item">
+          <div class="weather-item-label">Poll Interval</div>
+          <div class="weather-item-value">2s</div>
+        </div>
+      </div>
+      <div class="config-row">
+        <input type="text" id="config-ip" class="config-input" placeholder="ESP32 IP address (e.g. 192.168.1.100)">
+        <button class="btn btn-green" onclick="saveIP()">Connect</button>
+      </div>
+    </div>
+
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
